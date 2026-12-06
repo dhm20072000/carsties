@@ -4,6 +4,7 @@ using AuctionService.DTOs;
 using AuctionService.Entities;
 using Contracts;
 using Mapster;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Wolverine;
@@ -55,14 +56,15 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         }
         return auction;
     }
-
+    
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult<AuctionDto>> CreateAuction(CreateAuctionDto createAuctionDto)
     {
         var auction = createAuctionDto.Adapt<Auction>();
         
         // TODO: add current user as seller
-        auction.Seller = "TODO: seller";
+        auction.Seller = User.Identity?.Name ?? throw new Exception("User has not been authenticated");
 
         context.Auctions.Add(auction);
 
@@ -76,6 +78,7 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         return CreatedAtAction(nameof(GetAuction), new { id = auction.Id }, newAuction);
     }
 
+    [Authorize]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateAuction(string id, UpdateAuctionDto updateAuctionDto)
     {
@@ -96,6 +99,7 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         }
         
         // TODO: Check seller is the same as the current user
+        if (auction.Seller != User.Identity?.Name) return Forbid();
         auction.UpdatedAt = DateTime.UtcNow;
         
         var updatedAuction = updateAuctionDto.Adapt(auction.Item);
@@ -108,6 +112,7 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         return NoContent();
     }
 
+    [Authorize]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteAuction(string id)
     {
@@ -124,6 +129,7 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         }
         
         // TODO: check seller is the same as current user
+        if (auction.Seller != User.Identity?.Name) return Forbid();
 
         context.Auctions.Remove(auction);
 
@@ -133,5 +139,14 @@ public class AuctionsController(AuctionDbContext context, IDbContextOutbox<Aucti
         // await context.SaveChangesAsync();
 
         return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("test")]
+    public ActionResult<string> AuthTest()
+    {
+        var name = User.Identity?.Name;
+
+        return Ok($"{name} has been authenticated");
     }
 }
